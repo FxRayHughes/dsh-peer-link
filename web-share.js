@@ -4,6 +4,27 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { keyIdOf } from './discovery.js';
 import { normalizeIp, PeerError, safeEqualHex } from './protocol.js';
 
+// Ask the installed WebApp provider on demand; never cache launch URLs.
+export function resolveWebUpstream(ctx) {
+  const server = ctx.get('webServer');
+  if (!server) return undefined;
+  try {
+    const origin = new URL(server.getOrigin()).origin;
+    const entries = [];
+    ctx.emit(server, 'webserver/entry-url', `${origin}/`, entries);
+    for (const entry of entries) {
+      if (entry.label !== 'dsh web' || !URL.canParse(entry.url)) continue;
+      const url = new URL(entry.url);
+      if (url.origin === origin && url.pathname === '/' && url.searchParams.get('token')) {
+        return { origin, tokenPath: url.pathname + url.search };
+      }
+    }
+  } catch {
+    // The listener may still be starting. Retry on the next availability check.
+  }
+  return undefined;
+}
+
 /**
  * Lets a paired peer's user open this machine's DSH Web page from the LAN.
  *

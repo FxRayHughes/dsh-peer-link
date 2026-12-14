@@ -13,7 +13,7 @@ import { SessionOps, startServer } from './server.js';
 import { cleanRelay, decodeCode, defaultDisplayName, PAIRING_FILE, PeerState, publicPeer } from './state.js';
 import { attachment, FILE_PATH, listDir, makeDir, mimeOf, realDir, statPath, VIEWER_HEADER, writeZip, ZIP_PATH } from './remote-files.js';
 import { RPC_PATH, ownerRoute, webRoute } from './web.js';
-import { WebShare } from './web-share.js';
+import { resolveWebUpstream, WebShare } from './web-share.js';
 
 /**
  * Peer-link Host plugin: connects this DSH with other DSH instances on the LAN.
@@ -103,18 +103,7 @@ export function apply(ctx, config) {
   // ---- Web page sharing -----------------------------------------------------
   // The local DSH Web listener and its launch token, read on use: the
   // listener may come up after this plugin, and the token changes per launch.
-  const webUpstream = () => {
-    const webServer = ctx.get('webServer');
-    const connection = ctx.get('connection');
-    if (webServer === undefined || connection?.authenticatedUrl === undefined) return undefined;
-    try {
-      const origin = new URL(webServer.getOrigin()).origin;
-      const authed = new URL(connection.authenticatedUrl(`${origin}/`));
-      return { origin, tokenPath: authed.pathname + authed.search };
-    } catch {
-      return undefined;
-    }
-  };
+  const webUpstream = () => resolveWebUpstream(ctx);
   ops.web = new WebShare({
     enabled: () => getConfig().shareWeb !== false,
     upstream: webUpstream,

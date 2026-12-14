@@ -21,7 +21,25 @@ const { SessionOps, startServer } = await import('./server.js');
 const { followRun } = await import('./provider.js');
 const { PeerModelAdapter } = await import('./peer-model.js');
 const { LinkStore } = await import('./links.js');
-const { WebShare, ENTER_PATH } = await import('./web-share.js');
+const { WebShare, ENTER_PATH, resolveWebUpstream } = await import('./web-share.js');
+{
+  const origin = 'http://127.0.0.1:3210';
+  const server = { getOrigin: () => origin };
+  const urls = ['https://example.org/?token=fixture', `${origin}/`];
+  const ctx = {
+    get: key => key === 'webServer' ? server : undefined,
+    emit(source, event, base, entries) {
+      if (source === server && event === 'webserver/entry-url' && base === `${origin}/`) {
+        entries.push(...urls.map(url => ({ label: 'dsh web', url })));
+      }
+    },
+  };
+  assert.equal(resolveWebUpstream(ctx), undefined);
+  urls.push(`${origin}/?token=fixture`);
+  assert.deepEqual(resolveWebUpstream(ctx), { origin, tokenPath: '/?token=fixture' });
+  urls.pop();
+  assert.equal(resolveWebUpstream(ctx), undefined);
+}
 const { PeerClient } = await import('./peer-client.js');
 const { Discovery, keyIdOf } = await import('./discovery.js');
 const http = await import('node:http');
