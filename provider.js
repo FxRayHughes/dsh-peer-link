@@ -92,11 +92,7 @@ export class PeerSubagentProvider {
   constructor({ name }) {
     this.name = name;
     this.capabilities = CAPABILITIES;
+    this.continuable = true;
     this.inheritsParentContext = false;
-  }
-
-  /** A fresh child with no inherited history; the patch routes it to `peer-link`. */
-  prepareContinuable() {
-    return Promise.resolve({});
   }
 }

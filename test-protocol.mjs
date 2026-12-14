@@ -10,6 +10,11 @@ import { join } from 'node:path';
 process.env.HOME = mkdtempSync(join(tmpdir(), 'peer-link-test-'));
 process.env.USERPROFILE = process.env.HOME;
 
+const { PeerSubagentProvider } = await import('./provider.js');
+const peerProvider = new PeerSubagentProvider({ name: 'peer' });
+assert.equal(peerProvider.continuable, true);
+assert.equal(peerProvider.inheritsParentContext, false);
+
 const { NonceCache, newSecret, signedHeaders, verify, PeerError } = await import('./protocol.js');
 const { decodeCode, encodeCode, PeerState } = await import('./state.js');
 const { SessionOps, startServer } = await import('./server.js');
