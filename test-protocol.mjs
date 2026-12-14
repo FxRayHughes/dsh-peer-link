@@ -25,6 +25,27 @@ const { WebShare, ENTER_PATH } = await import('./web-share.js');
 const { PeerClient } = await import('./peer-client.js');
 const { Discovery, keyIdOf } = await import('./discovery.js');
 const http = await import('node:http');
+{
+  const { webRoute } = await import('./web.js');
+  const route = webRoute({ peers: () => ['test-peer'], pairingCode: () => ({ code: 'fixture' }) });
+  assert.equal(route.auth, 'required');
+  let peer;
+  const server = http.createServer((req, res) => route.handler(req, res, peer));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const post = method => fetch(`http://127.0.0.1:${server.address().port}${route.path}`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ method }),
+    });
+    assert.equal((await post('peers')).status, 403);
+    peer = { principal: { kind: 'guest' } };
+    assert.equal((await post('pairingCode')).status, 403);
+    peer = { principal: { kind: 'owner' } };
+    assert.deepEqual(await (await post('peers')).json(), { ok: true, value: ['test-peer'] });
+    assert.deepEqual(await (await post('pairingCode')).json(), { ok: true, value: { code: 'fixture' } });
+  } finally {
+    server.close();
+  }
+}
 const net = await import('node:net');
 
 // --- signing --------------------------------------------------------------

@@ -12,7 +12,7 @@ import { Relay } from './relay.js';
 import { SessionOps, startServer } from './server.js';
 import { cleanRelay, decodeCode, defaultDisplayName, PAIRING_FILE, PeerState, publicPeer } from './state.js';
 import { attachment, FILE_PATH, listDir, makeDir, mimeOf, realDir, statPath, VIEWER_HEADER, writeZip, ZIP_PATH } from './remote-files.js';
-import { RPC_PATH, webRoute } from './web.js';
+import { RPC_PATH, ownerRoute, webRoute } from './web.js';
 import { WebShare } from './web-share.js';
 
 /**
@@ -379,11 +379,10 @@ export function apply(ctx, config) {
   }
 
   /** GET routes: one file, a folder as zip, or a peer subagent's file, as downloads. */
-  function fileRoutes(connection) {
+  function fileRoutes() {
     const guard = (req, res) => {
-      const rejection = connection.requestRejection(req);
-      if (rejection === undefined && req.method === 'GET') return new URL(req.url ?? '/', 'http://dsh').searchParams;
-      res.statusCode = rejection ?? 405;
+      if (req.method === 'GET') return new URL(req.url ?? '/', 'http://dsh').searchParams;
+      res.statusCode = 405;
       res.end();
       return undefined;
     };
@@ -481,8 +480,8 @@ export function apply(ctx, config) {
     },
   };
   ctx.inject(['webServer', 'connection'], (web) => {
-    web.effect(() => web.webServer.register(webRoute(web.connection, pageApi)), `peer-link: POST ${RPC_PATH}`);
-    for (const route of fileRoutes(web.connection)) web.effect(() => web.webServer.register(route), `peer-link: GET ${route.path}`);
+    web.effect(() => web.webServer.register(webRoute(pageApi)), `peer-link: POST ${RPC_PATH}`);
+    for (const route of fileRoutes()) web.effect(() => web.webServer.register(ownerRoute(route)), `peer-link: GET ${route.path}`);
   });
 
   // ---- Model-facing tool --------------------------------------------------

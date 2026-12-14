@@ -36,18 +36,27 @@ function readBody(req) {
   });
 }
 
-/** @param api - method name → `(args, signal) => value`. */
-export function webRoute(connection, api) {
+// WebServer authenticates first. Management and downloads are owner-only.
+export function ownerRoute(route) {
   return {
+    ...route,
+    auth: 'required',
+    handler(req, res, peer) {
+      if (peer?.principal?.kind !== 'owner') {
+        sendJson(res, 403, { ok: false, error: { code: 'FORBIDDEN', message: 'Owner access required' } });
+        return;
+      }
+      return route.handler(req, res);
+    },
+  };
+}
+
+/** @param api - method name → `(args, signal) => value`. */
+export function webRoute(api) {
+  return ownerRoute({
     kind: 'exact',
     path: RPC_PATH,
     handler: async (req, res) => {
-      const rejection = connection.requestRejection(req);
-      if (rejection !== undefined) {
-        res.statusCode = rejection;
-        res.end();
-        return;
-      }
       if (req.method !== 'POST') {
         res.setHeader('allow', 'POST');
         sendJson(res, 405, { ok: false, error: { code: 'METHOD', message: 'POST only' } });
@@ -74,5 +83,5 @@ export function webRoute(connection, api) {
         });
       }
     },
-  };
+  });
 }
